@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>PharmaAlert 💊</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f7fa; color: #1a1a2e; max-width: 430px; margin: 0 auto; min-height: 100vh; position: relative; }
+
+  /* Header */
+  .header { background: #00a846; color: white; padding: 16px 20px 12px; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 8px rgba(0,168,70,0.3); }
+  .header-top { display: flex; align-items: center; justify-content: space-between; }
+  .app-name { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .header-sub { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+  .header-icon { font-size: 22px; }
+  .notif-badge { background: #ff4757; color: white; border-radius: 50%; width: 22px; height: 22px; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+  /* Summary chips */
+  .summary { display: flex; gap: 10px; padding: 14px 16px 8px; overflow-x: auto; scrollbar-width: none; }
+  .summary::-webkit-scrollbar { display: none; }
+  .chip { background: white; border-radius: 20px; padding: 8px 14px; font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.08); display: flex; align-items: center; gap: 6px; cursor: pointer; border: 2px solid transparent; transition: all 0.2s; }
+  .chip.active { border-color: currentColor; }
+  .chip.urgent { color: #ff4757; } .chip.urgent.active { background: #fff0f2; }
+  .chip.bientot { color: #ff7f00; } .chip.bientot.active { background: #fff7ed; }
+  .chip.ok { color: #00a846; } .chip.ok.active { background: #f0fff5; }
+  .chip.all { color: #555; } .chip.all.active { background: #f0f0f0; }
+
+  /* Section title */
+  .section-title { font-size: 13px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 16px 6px; }
+
+  /* Card list */
+  .card-list { padding: 0 12px; display: flex; flex-direction: column; gap: 10px; padding-bottom: 90px; }
+  .card { background: white; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); display: flex; align-items: center; gap: 14px; cursor: pointer; transition: transform 0.15s; border-left: 4px solid transparent; }
+  .card:active { transform: scale(0.98); }
+  .card.urgent { border-left-color: #ff4757; }
+  .card.bientot { border-left-color: #ff7f00; }
+  .card.ok { border-left-color: #00a846; }
+  .card-icon { font-size: 28px; flex-shrink: 0; }
+  .card-body { flex: 1; min-width: 0; }
+  .card-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-meta { font-size: 12px; color: #888; margin-top: 2px; }
+  .card-right { text-align: right; flex-shrink: 0; }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; }
+  .badge.urgent { background: #fff0f2; color: #ff4757; }
+  .badge.bientot { background: #fff7ed; color: #ff7f00; }
+  .badge.ok { background: #f0fff5; color: #00a846; }
+  .days-text { font-size: 11px; color: #aaa; margin-top: 3px; }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 60px 20px; color: #bbb; }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-text { font-size: 15px; }
+
+  /* FAB */
+  .fab { position: fixed; bottom: 80px; right: calc(50% - 200px); background: #00a846; color: white; width: 56px; height: 56px; border-radius: 50%; font-size: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(0,168,70,0.4); cursor: pointer; transition: transform 0.2s; z-index: 20; border: none; }
+  .fab:active { transform: scale(0.92); }
+  @media (max-width: 430px) { .fab { right: 20px; } }
+
+  /* Bottom nav */
+  .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; background: white; display: flex; border-top: 1px solid #eee; z-index: 20; }
+  .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px 4px 8px; cursor: pointer; font-size: 10px; color: #aaa; gap: 3px; transition: color 0.2s; }
+  .nav-item.active { color: #00a846; }
+  .nav-item svg { width: 22px; height: 22px; }
+  .nav-label { font-size: 10px; font-weight: 500; }
+
+  /* Modal overlay */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 30; align-items: flex-end; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: white; border-radius: 20px 20px 0 0; padding: 24px 20px 40px; width: 100%; max-width: 430px; }
+  .modal-title { font-size: 17px; font-weight: 700; margin-bottom: 20px; text-align: center; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 13px; font-weight: 600; color: #555; margin-bottom: 6px; display: block; }
+  .form-input { width: 100%; padding: 12px 14px; border: 1px solid #ddd; border-radius: 10px; font-size: 15px; outline: none; }
+  .form-input:focus { border-color: #00a846; }
+  .btn-primary { width: 100%; background: #00a846; color: white; border: none; border-radius: 12px; padding: 15px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+  .btn-cancel { width: 100%; background: none; color: #888; border: none; padding: 12px; font-size: 14px; cursor: pointer; margin-top: 4px; }
+
+  /* Detail panel */
+  .detail-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 30; align-items: flex-end; justify-content: center; }
+  .detail-overlay.open { display: flex; }
+  .detail { background: white; border-radius: 20px 20px 0 0; padding: 24px 20px 40px; width: 100%; max-width: 430px; }
+  .detail-header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  .detail-icon-big { font-size: 44px; }
+  .detail-name { font-size: 20px; font-weight: 700; }
+  .detail-cat { font-size: 13px; color: #888; margin-top: 2px; }
+  .detail-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-label { color: #888; }
+  .detail-value { font-weight: 600; }
+  .btn-action { width: 100%; border: none; border-radius: 12px; padding: 14px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 6px; }
+  .btn-vente { background: #e8f5e9; color: #00a846; }
+  .btn-retirer { background: #fff3e0; color: #ff7f00; }
+
+  /* Tabs for other screens */
+  .screen { display: none; padding: 16px; padding-bottom: 90px; }
+  .screen.active { display: block; }
+  .stock-card { background: white; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); margin-bottom: 10px; display: flex; align-items: center; gap: 14px; }
+  .stock-info { flex: 1; }
+  .stock-name { font-size: 15px; font-weight: 600; }
+  .stock-meta { font-size: 12px; color: #888; margin-top: 2px; }
+  .stock-qty { font-size: 20px; font-weight: 700; color: #00a846; }
+  .stock-unit { font-size: 11px; color: #aaa; }
+  .vente-card { background: white; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); margin-bottom: 10px; }
+  .vente-header { display: flex; justify-content: space-between; align-items: center; }
+  .vente-date { font-size: 12px; color: #aaa; }
+  .vente-montant { font-size: 16px; font-weight: 700; color: #00a846; }
+  .vente-items { font-size: 13px; color: #666; margin-top: 6px; }
+  .profile-section { background: white; border-radius: 14px; padding: 20px 16px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); }
+  .profile-avatar { width: 60px; height: 60px; border-radius: 50%; background: #e8f5e9; display: flex; align-items: center; justify-content: center; font-size: 28px; margin-bottom: 12px; }
+  .profile-name { font-size: 18px; font-weight: 700; }
+  .profile-role { font-size: 13px; color: #888; margin-top: 2px; }
+  .placeholder-tag { display: inline-block; background: #eee; color: #aaa; font-size: 11px; padding: 2px 8px; border-radius: 8px; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-top">
+    <div class="app-name"><span class="header-icon">💊</span> PharmaAlert</div>
+    <div class="notif-badge" id="notifBadge">3</div>
+  </div>
+  <div class="header-sub" id="headerSub">Pharmacie Centrale — Yaoundé 🇨🇲</div>
+</div>
+
+<!-- ÉCRAN PÉREMPTIONS -->
+<div class="screen active" id="screen-peremptions">
+  <div class="summary">
+    <div class="chip urgent active" onclick="filterCards('urgent', this)">🔴 Urgent <span id="cnt-urgent">2</span></div>
+    <div class="chip bientot" onclick="filterCards('bientot', this)">🟠 Bientôt <span id="cnt-bientot">3</span></div>
+    <div class="chip ok" onclick="filterCards('ok', this)">🟢 OK <span id="cnt-ok">4</span></div>
+    <div class="chip all" onclick="filterCards('all', this)">Tous</div>
+  </div>
+  <div class="section-title">À surveiller</div>
+  <div class="card-list" id="cardList"></div>
+</div>
+
+<!-- ÉCRAN STOCKS -->
+<div class="screen" id="screen-stocks">
+  <div class="section-title" style="padding-top:16px">Inventaire actuel</div>
+  <div class="stock-card">
+    <span style="font-size:28px">💉</span>
+    <div class="stock-info"><div class="stock-name">Amoxicilline 500mg</div><div class="stock-meta">Lot #AX2024 · Boîtes de 20</div></div>
+    <div style="text-align:right"><div class="stock-qty">142</div><div class="stock-unit">unités</div></div>
+  </div>
+  <div class="stock-card">
+    <span style="font-size:28px">💊</span>
+    <div class="stock-info"><div class="stock-name">Paracétamol 1g</div><div class="stock-meta">Lot #PA2024 · Boîtes de 16</div></div>
+    <div style="text-align:right"><div class="stock-qty">89</div><div class="stock-unit">unités</div></div>
+  </div>
+  <div class="stock-card">
+    <span style="font-size:28px">🔬</span>
+    <div class="stock-info"><div class="stock-name">Metformine 850mg</div><div class="stock-meta">Lot #MF2024 · Boîtes de 30</div></div>
+    <div style="text-align:right"><div class="stock-qty">37</div><div class="stock-unit">unités</div></div>
+  </div>
+  <div class="stock-card">
+    <span style="font-size:28px">🩺</span>
+    <div class="stock-info"><div class="stock-name">Artémether 80mg</div><div class="stock-meta">Lot #AR2024 · Boîtes de 6</div></div>
+    <div style="text-align:right"><div class="stock-qty">215</div><div class="stock-unit">unités</div></div>
+  </div>
+  <div style="text-align:center; padding:20px; color:#bbb; font-size:13px">
+    <div class="placeholder-tag">📦 Fonctionnalité à venir : commandes fournisseurs</div>
+  </div>
+</div>
+
+<!-- ÉCRAN VENTES -->
+<div class="screen" id="screen-ventes">
+  <div class="section-title" style="padding-top:16px">Aujourd'hui — 20 mai 2026</div>
+  <div class="vente-card">
+    <div class="vente-header"><span style="font-weight:600; font-size:14px">Vente #0047</span><span class="vente-date">14:32</span></div>
+    <div class="vente-items">Amoxicilline 500mg × 2 · Paracétamol 1g × 1</div>
+    <div style="text-align:right"><div class="vente-montant">3 500 XAF</div></div>
+  </div>
+  <div class="vente-card">
+    <div class="vente-header"><span style="font-weight:600; font-size:14px">Vente #0046</span><span class="vente-date">11:15</span></div>
+    <div class="vente-items">Artémether 80mg × 1</div>
+    <div style="text-align:right"><div class="vente-montant">2 200 XAF</div></div>
+  </div>
+  <div class="vente-card">
+    <div class="vente-header"><span style="font-weight:600; font-size:14px">Vente #0045</span><span class="vente-date">09:08</span></div>
+    <div class="vente-items">Metformine 850mg × 3 · Vit C × 2</div>
+    <div style="text-align:right"><div class="vente-montant">4 800 XAF</div></div>
+  </div>
+  <div style="background:white; border-radius:14px; padding:14px 16px; box-shadow:0 1px 4px rgba(0,0,0,0.07); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center">
+    <div style="font-size:14px; color:#888">Total aujourd'hui</div>
+    <div style="font-size:20px; font-weight:700; color:#00a846">10 500 XAF</div>
+  </div>
+  <div style="text-align:center; padding:16px; color:#bbb; font-size:13px">
+    <div class="placeholder-tag">📊 Fonctionnalité à venir : graphiques & rapports</div>
+  </div>
+</div>
+
+<!-- ÉCRAN PROFIL -->
+<div class="screen" id="screen-profil">
+  <div class="profile-section">
+    <div class="profile-avatar">👩‍⚕️</div>
+    <div class="profile-name">Nodem Laetitia</div>
+    <div class="profile-role">Pharmacienne · Yaoundé, Cameroun 🇨🇲</div>
+  </div>
+  <div class="profile-section">
+    <div style="font-weight:600; margin-bottom:12px">Paramètres alertes</div>
+    <div class="detail-row"><span class="detail-label">Alerte anticipée</span><span class="detail-value">3 mois</span></div>
+    <div class="detail-row"><span class="detail-label">Retrait du rayon</span><span class="detail-value">1 mois</span></div>
+    <div class="detail-row"><span class="detail-label">Notifications</span><span class="detail-value">Activées ✅</span></div>
+  </div>
+  <div class="profile-section">
+    <div style="font-weight:600; margin-bottom:12px">Ma pharmacie</div>
+    <div class="detail-row"><span class="detail-label">Nom</span><span class="detail-value">Pharmacie Centrale</span></div>
+    <div class="detail-row"><span class="detail-label">Ville</span><span class="detail-value">Yaoundé</span></div>
+    <div class="detail-row"><span class="detail-label">Winpharm</span><span class="detail-value"><span class="placeholder-tag">Connexion à venir</span></span></div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <div class="nav-item active" id="nav-peremptions" onclick="switchScreen('peremptions')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span class="nav-label">Péremptions</span>
+  </div>
+  <div class="nav-item" id="nav-stocks" onclick="switchScreen('stocks')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
+    <span class="nav-label">Stocks</span>
+  </div>
+  <div class="nav-item" id="nav-ventes" onclick="switchScreen('ventes')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+    <span class="nav-label">Ventes</span>
+  </div>
+  <div class="nav-item" id="nav-profil" onclick="switchScreen('profil')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    <span class="nav-label">Profil</span>
+  </div>
+</nav>
+
+<!-- FAB -->
+<button class="fab" id="fabBtn" onclick="openModal()" title="Ajouter un médicament">+</button>
+
+<!-- MODAL AJOUT -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title">➕ Ajouter un médicament</div>
+    <div class="form-group">
+      <label class="form-label">Nom du médicament</label>
+      <input class="form-input" type="text" placeholder="Ex : Amoxicilline 500mg" id="inputNom">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Catégorie</label>
+      <input class="form-input" type="text" placeholder="Ex : Antibiotique" id="inputCat">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Date de péremption</label>
+      <input class="form-input" type="date" id="inputDate">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Quantité en stock</label>
+      <input class="form-input" type="number" placeholder="Ex : 50" id="inputQty">
+    </div>
+    <button class="btn-primary" onclick="addMed()">Enregistrer</button>
+    <button class="btn-cancel" onclick="closeModal()">Annuler</button>
+  </div>
+</div>
+
+<!-- DETAIL PANEL -->
+<div class="detail-overlay" id="detailOverlay" onclick="closeDetail(event)">
+  <div class="detail" onclick="event.stopPropagation()">
+    <div class="detail-header">
+      <div class="detail-icon-big" id="detailIcon">💊</div>
+      <div><div class="detail-name" id="detailName">—</div><div class="detail-cat" id="detailCat">—</div></div>
+    </div>
+    <div class="detail-row"><span class="detail-label">Date de péremption</span><span class="detail-value" id="detailDate">—</span></div>
+    <div class="detail-row"><span class="detail-label">Jours restants</span><span class="detail-value" id="detailDays">—</span></div>
+    <div class="detail-row"><span class="detail-label">Quantité en stock</span><span class="detail-value" id="detailQty">—</span></div>
+    <div class="detail-row"><span class="detail-label">Statut</span><span class="detail-value" id="detailStatus">—</span></div>
+    <button class="btn-action btn-vente" style="margin-top:16px">🛒 Pousser à la vente</button>
+    <button class="btn-action btn-retirer">📤 Retirer du rayon</button>
+    <button class="btn-cancel" onclick="closeDetail()">Fermer</button>
+  </div>
+</div>
+
+<script>
+const today = new Date();
+today.setHours(0,0,0,0);
+
+function addDays(d, n) {
+  const r = new Date(d); r.setDate(r.getDate() + n); return r;
+}
+function fmt(d) {
+  return d.toLocaleDateString('fr-FR', {day:'2-digit', month:'short', year:'numeric'});
+}
+function daysLeft(d) {
+  return Math.round((new Date(d) - today) / 86400000);
+}
+function urgency(days) {
+  if (days <= 30) return 'urgent';
+  if (days <= 60) return 'bientot';
+  return 'ok';
+}
+function badgeLabel(days) {
+  if (days <= 0) return '⚠️ Périmé';
+  if (days <= 30) return '🔴 Urgent';
+  if (days <= 60) return '🟠 Bientôt';
+  return '🟢 OK';
+}
+function icon(cat) {
+  const m = {'Antibiotique':'💉','Antidouleur':'💊','Antidiabétique':'🔬','Antipaludéen':'🩺','Vitamines':'🍊','Antiseptique':'🧴'};
+  return m[cat] || '💊';
+}
+
+let meds = [
+  {nom:'Amoxicilline 500mg', cat:'Antibiotique', date: addDays(today, 18), qty:24},
+  {nom:'Paracétamol 1g', cat:'Antidouleur', date: addDays(today, 25), qty:60},
+  {nom:'Metformine 850mg', cat:'Antidiabétique', date: addDays(today, 45), qty:37},
+  {nom:'Artémether 80mg', cat:'Antipaludéen', date: addDays(today, 55), qty:12},
+  {nom:'Vitamine C 500mg', cat:'Vitamines', date: addDays(today, 70), qty:88},
+  {nom:'Ibuprofène 400mg', cat:'Antidouleur', date: addDays(today, 78), qty:42},
+  {nom:'Doxycycline 100mg', cat:'Antibiotique', date: addDays(today, 85), qty:19},
+  {nom:'Chlorhexidine 0.2%', cat:'Antiseptique', date: addDays(today, 90), qty:15},
+  {nom:'Cotrimoxazole 480mg', cat:'Antibiotique', date: addDays(today, -5), qty:8},
+];
+
+let currentFilter = 'urgent';
+
+function updateCounts() {
+  document.getElementById('cnt-urgent').textContent = meds.filter(m => urgency(daysLeft(m.date))==='urgent').length;
+  document.getElementById('cnt-bientot').textContent = meds.filter(m => urgency(daysLeft(m.date))==='bientot').length;
+  document.getElementById('cnt-ok').textContent = meds.filter(m => urgency(daysLeft(m.date))==='ok').length;
+  document.getElementById('notifBadge').textContent = meds.filter(m => daysLeft(m.date) <= 30).length;
+}
+
+function renderCards(filter) {
+  const list = document.getElementById('cardList');
+  let filtered = filter === 'all' ? meds : meds.filter(m => urgency(daysLeft(m.date)) === filter);
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="empty"><div class="empty-icon">✅</div><div class="empty-text">Aucun médicament dans cette catégorie</div></div>';
+    return;
+  }
+  filtered.sort((a,b) => daysLeft(a.date) - daysLeft(b.date));
+  list.innerHTML = filtered.map((m,i) => {
+    const days = daysLeft(m.date);
+    const urg = urgency(days);
+    const daysTxt = days <= 0 ? 'Périmé !' : days === 1 ? '1 jour' : `${days} jours`;
+    return `<div class="card ${urg}" onclick="openDetail(${meds.indexOf(m)})">
+      <div class="card-icon">${icon(m.cat)}</div>
+      <div class="card-body">
+        <div class="card-name">${m.nom}</div>
+        <div class="card-meta">${m.cat} · ${m.qty} unités · périme le ${fmt(m.date)}</div>
+      </div>
+      <div class="card-right">
+        <div class="badge ${urg}">${badgeLabel(days)}</div>
+        <div class="days-text">${daysTxt}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filterCards(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderCards(f);
+}
+
+function openDetail(idx) {
+  const m = meds[idx];
+  const days = daysLeft(m.date);
+  const urg = urgency(days);
+  document.getElementById('detailIcon').textContent = icon(m.cat);
+  document.getElementById('detailName').textContent = m.nom;
+  document.getElementById('detailCat').textContent = m.cat;
+  document.getElementById('detailDate').textContent = fmt(m.date);
+  document.getElementById('detailDays').textContent = days <= 0 ? 'Périmé !' : `${days} jours`;
+  document.getElementById('detailQty').textContent = `${m.qty} unités`;
+  document.getElementById('detailStatus').innerHTML = `<span class="badge ${urg}">${badgeLabel(days)}</span>`;
+  document.getElementById('detailOverlay').classList.add('open');
+}
+function closeDetail(e) {
+  if (!e || e.target === document.getElementById('detailOverlay')) {
+    document.getElementById('detailOverlay').classList.remove('open');
+  }
+}
+
+function openModal() { document.getElementById('modalOverlay').classList.add('open'); }
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modalOverlay')) {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+}
+
+function addMed() {
+  const nom = document.getElementById('inputNom').value.trim();
+  const cat = document.getElementById('inputCat').value.trim() || 'Autre';
+  const date = document.getElementById('inputDate').value;
+  const qty = parseInt(document.getElementById('inputQty').value) || 0;
+  if (!nom || !date) { alert('Remplis au moins le nom et la date.'); return; }
+  meds.push({nom, cat, date: new Date(date), qty});
+  updateCounts();
+  renderCards(currentFilter);
+  closeModal();
+  document.getElementById('inputNom').value = '';
+  document.getElementById('inputCat').value = '';
+  document.getElementById('inputDate').value = '';
+  document.getElementById('inputQty').value = '';
+}
+
+function switchScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  document.getElementById('nav-'+name).classList.add('active');
+  document.getElementById('fabBtn').style.display = name === 'peremptions' ? 'flex' : 'none';
+}
+
+updateCounts();
+renderCards('urgent');
+</script>
+</body>
+</html>
